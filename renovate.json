@@ -1,0 +1,13 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Run by meta's self-renovate.yml. Updates the GitHub Actions and flake.lock (lock-file maintenance, checked by ci.yml on the pull request).",
+  "extends": ["github>charliie-dev/meta:renovate-preset"],
+  "nix": {
+    "enabled": true
+  },
+  "lockFileMaintenance": {
+    "description": "A lock-file refresh has no release date, so the preset minimumReleaseAge would hold its stability check pending forever. It already runs only once a week.",
+    "enabled": true,
+    "minimumReleaseAge": null
+  }
+}
