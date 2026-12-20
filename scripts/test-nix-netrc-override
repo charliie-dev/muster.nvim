@@ -13,16 +13,13 @@ require "psych"
 
 workflow_path, fixture_path, safe_prefix = ARGV
 workflow = Psych.safe_load(File.binread(workflow_path), aliases: false)
-installer = [
-  "nixbuild/nix-quick-install-action",
-  "9f63be77f412a248c9d9a65a4c82cf066cdf8f0c",
-].join("@")
+installer = %r{\Anixbuild/nix-quick-install-action@[0-9a-f]{40}\z}
 command_pattern = /\bnix(?=\s)/
 command_count = 0
 
 workflow.fetch("jobs").each do |job_name, job|
   steps = job.fetch("steps")
-  installer_index = steps.index { |step| step["uses"] == installer }
+  installer_index = steps.index { |step| step["uses"].is_a?(String) && step["uses"].match?(installer) }
   raise "missing installer in #{job_name}" unless installer_index
 
   steps.drop(installer_index + 1).each do |step|
