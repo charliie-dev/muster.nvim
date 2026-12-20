@@ -29,7 +29,6 @@
             selene
             lua-language-server
             panvimdoc
-            actionlint
             shellcheck
             ripgrep
           ];

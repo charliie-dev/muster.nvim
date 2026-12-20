@@ -87,7 +87,11 @@ jobs:
             "nixbuild/nix-quick-install-action",
             "9f63be77f412a248c9d9a65a4c82cf066cdf8f0c",
           ].join("@")
-          expected = { checkout => 2, installer => 2 }
+          mise_action = [
+            "jdx/mise-action",
+            "138657d3802327733c2c415677eb495ff96a46ca",
+          ].join("@")
+          expected = { checkout => 2, installer => 2, mise_action => 1 }
           actual = Hash.new(0)
 
           expression_prefix = "$" + "{{"
@@ -289,8 +293,15 @@ jobs:
       - name: Evaluate all development shells
         run: nix --option accept-flake-config false --option netrc-file /dev/null flake check --all-systems --no-build
 
+      # arbitre (jactionlint v3) is not in nixpkgs, so mise installs it for this step only.
+      - name: Install arbitre
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: github:jdx/arbitre@3.1.0
+          cache: false
+
       - name: Validate workflow
-        run: nix --option accept-flake-config false --option netrc-file /dev/null develop --command actionlint .github/workflows/ci.yml
+        run: mise exec github:jdx/arbitre@3.1.0 -- arbitre .github/workflows/ci.yml
 
       - name: Test action-reference guard
         run: >-
