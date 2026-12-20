@@ -295,7 +295,7 @@ jobs:
 
       # arbitre (jactionlint v3) is not in nixpkgs, so mise installs it for this step only.
       - name: Install arbitre
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           install_args: github:jdx/arbitre@3.1.0
           cache: false
