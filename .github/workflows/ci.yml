@@ -79,30 +79,32 @@ jobs:
             end
           end
 
-          checkout = [
-            "actions/checkout",
-            "3d3c42e5aac5ba805825da76410c181273ba90b1",
-          ].join("@")
-          installer = [
-            "nixbuild/nix-quick-install-action",
-            "9f63be77f412a248c9d9a65a4c82cf066cdf8f0c",
-          ].join("@")
-          mise_action = [
-            "jdx/mise-action",
-            "138657d3802327733c2c415677eb495ff96a46ca",
-          ].join("@")
-          expected = { checkout => 2, installer => 2, mise_action => 1 }
+          # Approve actions by repository and require a full commit SHA. The SHA itself is
+          # reviewed in the Renovate PR that changes it, so pin bumps do not edit this list.
+          expected = {
+            "actions/checkout" => 2,
+            "nixbuild/nix-quick-install-action" => 2,
+            "jdx/mise-action" => 1,
+          }
+          pinned_reference = /\A(?<action>[^@]+)@(?<commit>[0-9a-f]{40})\z/
           actual = Hash.new(0)
+          commits = Hash.new { |hash, action| hash[action] = [] }
 
           expression_prefix = "$" + "{{"
           uses_values.each do |target|
             fail("dynamic action references are not approved") if target.include?(expression_prefix)
             fail("Docker action references are not approved") if target.downcase.start_with?("docker://")
             fail("local action references are not approved") if target.start_with?("./")
-            fail("remote action reference is not approved") unless expected.key?(target)
-            actual[target] += 1
+            reference = pinned_reference.match(target)
+            fail("remote action reference must pin a full commit SHA") unless reference
+            fail("remote action reference is not approved") unless expected.key?(reference[:action])
+            actual[reference[:action]] += 1
+            commits[reference[:action]] << reference[:commit]
           end
           fail("workflow action references do not match the approved allowlist") unless actual == expected
+          unless commits.values.all? { |pins| pins.uniq.size == 1 }
+            fail("an approved action is pinned to more than one commit")
+          end
           RUBY
 
       - name: Download verified Nix archive

@@ -17,22 +17,19 @@ static_job = jobs.fetch("static")
 static_steps = static_job.fetch("steps")
 test_job = jobs.fetch("test")
 
-checkout = [
-  "actions/checkout",
-  "3d3c42e5aac5ba805825da76410c181273ba90b1",
-].join("@")
-installer = [
-  "nixbuild/nix-quick-install-action",
-  "9f63be77f412a248c9d9a65a4c82cf066cdf8f0c",
-].join("@")
-
 def assert(condition, message)
   raise message unless condition
 end
 
+checkout = static_steps[0]["uses"]
+assert(
+  checkout.is_a?(String) && checkout.match?(%r{\Aactions/checkout@[0-9a-f]{40}\z}),
+  "static checkout is not a SHA-pinned actions/checkout",
+)
+installer_prefix = "nixbuild/nix-quick-install-action@"
+
 guard_index = static_steps.index { |step| step["name"] == "Reject unapproved action references" }
 assert(guard_index == 1, "action-reference guard is not immediately after static checkout")
-assert(static_steps[0]["uses"] == checkout, "static checkout pin changed")
 assert(
   static_steps.take(guard_index).map { |step| step["uses"] }.compact == [checkout],
   "an unapproved action step precedes the static guard",
@@ -42,11 +39,11 @@ assert(
   "archive download precedes the static guard",
 )
 assert(
-  static_steps.index { |step| step["uses"] == installer } > guard_index,
+  static_steps.index { |step| step["uses"].to_s.start_with?(installer_prefix) } > guard_index,
   "Nix installer precedes the static guard",
 )
 assert(test_job["needs"] == "static", "test job is not gated by static")
-assert(test_job.fetch("steps")[0]["uses"] == checkout, "test checkout pin changed")
+assert(test_job.fetch("steps")[0]["uses"] == checkout, "test checkout pin differs from static")
 
 run = static_steps.fetch(guard_index).fetch("run")
 assert(run.start_with?("set -euo pipefail\nruby <<'RUBY'\n"), "guard source wrapper changed")
@@ -103,16 +100,15 @@ jobs:
 YAML
 }
 
-replace_first() {
-  local path="$1"
-  local replacement="$2"
-  ruby - "$path" "$replacement" <<'RUBY'
-path, replacement = ARGV
+replace_checkout() {
+  local mode="$1"
+  local path="$2"
+  local replacement="$3"
+  ruby - "$mode" "$path" "$replacement" <<'RUBY'
+mode, path, replacement = ARGV
 source = File.binread(path)
-updated = source.sub(
-  "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
-  replacement,
-)
+pattern = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
+updated = mode == "all" ? source.gsub(pattern, replacement) : source.sub(pattern, replacement)
 raise "fixture replacement failed" if updated == source
 File.binwrite(path, updated)
 RUBY
@@ -151,21 +147,45 @@ run_guard current 0 "$repo_root/.github/workflows"
 run_guard approved 0 "$fixtures"
 
 write_approved_fixture "$fixtures/approved.yml"
-replace_first "$fixtures/approved.yml" './local-action'
+replace_checkout first "$fixtures/approved.yml" './local-action'
 run_guard local-action 1 "$fixtures"
 
 write_approved_fixture "$fixtures/approved.yml"
-replace_first "$fixtures/approved.yml" 'actions/checkout@main'
+replace_checkout first "$fixtures/approved.yml" 'actions/checkout@main'
 run_guard mutable-reference 1 "$fixtures"
 
 write_approved_fixture "$fixtures/approved.yml"
-replace_first "$fixtures/approved.yml" 'docker://example/action:latest'
+replace_checkout first "$fixtures/approved.yml" 'docker://example/action:latest'
 run_guard docker-reference 1 "$fixtures"
+
+write_approved_fixture "$fixtures/approved.yml"
+replace_checkout first "$fixtures/approved.yml" 'actions/checkout@3d3c42e'
+run_guard short-commit 1 "$fixtures"
+expect_exact_output short-commit '::error::remote action reference must pin a full commit SHA'
+
+write_approved_fixture "$fixtures/approved.yml"
+replace_checkout first "$fixtures/approved.yml" 'evil/example@3d3c42e5aac5ba805825da76410c181273ba90b1'
+run_guard unapproved-action 1 "$fixtures"
+expect_exact_output unapproved-action '::error::remote action reference is not approved'
+
+write_approved_fixture "$fixtures/approved.yml"
+replace_checkout first "$fixtures/approved.yml" 'actions/checkout@0000000000000000000000000000000000000000'
+run_guard split-commit 1 "$fixtures"
+expect_exact_output split-commit '::error::an approved action is pinned to more than one commit'
+
+write_approved_fixture "$fixtures/approved.yml"
+replace_checkout all "$fixtures/approved.yml" 'actions/checkout@0000000000000000000000000000000000000000'
+run_guard bumped-commit 0 "$fixtures"
+
+write_approved_fixture "$fixtures/approved.yml"
+printf '      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca\n' >>"$fixtures/approved.yml"
+run_guard extra-use 1 "$fixtures"
+expect_exact_output extra-use '::error::workflow action references do not match the approved allowlist'
 
 write_approved_fixture "$fixtures/approved.yml"
 # The fixture must retain the literal Actions expression syntax.
 # shellcheck disable=SC2016
-replace_first "$fixtures/approved.yml" '${{ github.event.action }}'
+replace_checkout first "$fixtures/approved.yml" '${{ github.event.action }}'
 run_guard dynamic-reference 1 "$fixtures"
 
 write_approved_fixture "$fixtures/approved.yml"
