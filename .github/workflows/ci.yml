@@ -15,7 +15,7 @@ concurrency:
 jobs:
   static:
     name: static verification
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - name: Check out repository
@@ -112,19 +112,19 @@ jobs:
         run: |
           set -euo pipefail
           archive_dir="$RUNNER_TEMP/nix-archives"
-          archive="$archive_dir/nix-2.34.7-x86_64-linux.tar.zstd"
+          archive="$archive_dir/nix-2.34.9-x86_64-linux.tar.zstd"
           mkdir -p "$archive_dir"
           curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
             --output "$archive" \
-            'https://github.com/nixbuild/nix-quick-install-action/releases/download/v35/nix-2.34.7-x86_64-linux.tar.zstd'
+            'https://github.com/nixbuild/nix-quick-install-action/releases/download/v36/nix-2.34.9-x86_64-linux.tar.zstd'
           printf '%s  %s\n' \
-            'f1e5d42c9cf1494a2bd020e42bf5345cc25168f9ec3ced3ed77e6b688c66054a' \
+            '8aaae407b7d2f509730f3ce84ec7f00e9392fe150ea9bc99716e735fdbe69801' \
             "$archive" | sha256sum --check --strict
 
       - name: Install Nix
-        uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+        uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
         with:
-          nix_version: "2.34.7"
+          nix_version: "2.34.9"
           github_access_token: ""
           enable_kvm: false
           nix_on_tmpfs: false
@@ -452,7 +452,7 @@ jobs:
   test:
     name: test suite
     needs: static
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - name: Check out repository
@@ -465,19 +465,19 @@ jobs:
         run: |
           set -euo pipefail
           archive_dir="$RUNNER_TEMP/nix-archives"
-          archive="$archive_dir/nix-2.34.7-x86_64-linux.tar.zstd"
+          archive="$archive_dir/nix-2.34.9-x86_64-linux.tar.zstd"
           mkdir -p "$archive_dir"
           curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
             --output "$archive" \
-            'https://github.com/nixbuild/nix-quick-install-action/releases/download/v35/nix-2.34.7-x86_64-linux.tar.zstd'
+            'https://github.com/nixbuild/nix-quick-install-action/releases/download/v36/nix-2.34.9-x86_64-linux.tar.zstd'
           printf '%s  %s\n' \
-            'f1e5d42c9cf1494a2bd020e42bf5345cc25168f9ec3ced3ed77e6b688c66054a' \
+            '8aaae407b7d2f509730f3ce84ec7f00e9392fe150ea9bc99716e735fdbe69801' \
             "$archive" | sha256sum --check --strict
 
       - name: Install Nix
-        uses: nixbuild/nix-quick-install-action@9f63be77f412a248c9d9a65a4c82cf066cdf8f0c # v35
+        uses: nixbuild/nix-quick-install-action@e0ea8f6061c766e5c1d927cea8be769a1c5108a9 # v36
         with:
-          nix_version: "2.34.7"
+          nix_version: "2.34.9"
           github_access_token: ""
           enable_kvm: false
           nix_on_tmpfs: false
